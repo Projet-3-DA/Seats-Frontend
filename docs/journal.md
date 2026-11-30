@@ -225,6 +225,7 @@
   - #169 : sur la page de réservation, la sélection se base seulement sur un plafond de 2 minutes (au lieu de 3) à partir du premier siège. Le délai de 60 s, relancé à chaque nouveau siège, est retiré. Raison : peu importe ce que le spectateur faisait pendant la réservation, c'était de toute façon le plafond de 3 minutes qui décidait de la fin de sa sélection, et il ne l'apprenait qu'une fois ce délai passé. Un seul délai, affiché dès le départ, est plus clair.
 
 ## Lundi 30 novembre
+- **Rencontre** : en ligne.
 - **Présences** : Glodie, Delavie, Yanis, Junior.
 - **Avancé** :
   - Terminé (fusionné dans `main`) :
