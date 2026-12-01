@@ -223,3 +223,16 @@
   - Frontend PR #161 (26 novembre) : en rechargeant la page du plan, ou en l'ouvrant directement en étant connecté, « Connexion perdue » reste affiché et tous les sièges sont bloqués.
 - **Décisions** :
   - #169 : sur la page de réservation, la sélection se base seulement sur un plafond de 2 minutes (au lieu de 3) à partir du premier siège. Le délai de 60 s, relancé à chaque nouveau siège, est retiré. Raison : peu importe ce que le spectateur faisait pendant la réservation, c'était de toute façon le plafond de 3 minutes qui décidait de la fin de sa sélection, et il ne l'apprenait qu'une fois ce délai passé. Un seul délai, affiché dès le départ, est plus clair.
+
+## Lundi 30 novembre
+- **Rencontre** : en ligne.
+- **Présences** : Glodie, Delavie, Yanis, Junior.
+- **Avancé** :
+  - Terminé (fusionné dans `main`) :
+    - Journal du jeudi 26 novembre, par Junior (frontend PR #172), approuvé et fusionné par Delavie le 27 novembre.
+  - En révision :
+    - #23 — Dupliquer un événement existant pour créer rapidement une nouvelle séance, par Delavie : le 30 novembre, Delavie a fusionné `main` dans la branche `feature/23-dupliquer-evenement` et ouvert la backend PR #52. Elle attend une revue, et #23 reste ouverte.
+    - #40 — Indicateur de connexion perdue/rétablie et blocage des actions, par Glodie (frontend PR #161) : pas de nouveau changement depuis la demande de changements du 26 novembre.
+- **Blocage** :
+  - Frontend PR #161 : la demande de changements du 26 novembre n'est pas encore réglée.
+- **Décisions** : aucune nouvelle décision.
