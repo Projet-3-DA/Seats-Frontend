@@ -1,5 +1,5 @@
-import { Link } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Affiche } from '@/components/affiche';
@@ -189,6 +189,7 @@ export default function MyReservationsScreen() {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Échec du chargement des réservations.');
       setReservations(json.data);
+      setError('');
     } catch (err) {
       setError(err.message || 'Échec du chargement des réservations.');
     } finally {
@@ -196,16 +197,14 @@ export default function MyReservationsScreen() {
     }
   }, [token]);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (cancelled) return;
-      await charger();
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [charger]);
+  // Les écrans d'onglets restent montés : un useEffect ne chargerait la liste qu'une fois, et une
+  // réservation faite entre-temps sur le plan de salle n'apparaîtrait qu'après un rafraîchissement
+  // (#175). On recharge donc à chaque fois que l'écran reprend le focus.
+  useFocusEffect(
+    useCallback(() => {
+      charger();
+    }, [charger]),
+  );
 
   async function annulerGroupe(groupe) {
     const confirme = await confirmer(

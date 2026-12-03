@@ -1,5 +1,23 @@
-jest.mock('expo-router', () => ({ Link: ({ children }) => children }));
+// useFocusEffect s'exécute au montage, comme si l'écran avait le focus ; `simulerRetourSurEcran`
+// rejoue le dernier effet pour simuler le retour sur l'onglet (#175).
+let mockDernierEffetFocus;
+jest.mock('expo-router', () => {
+  const { useEffect } = require('react');
+  return {
+    Link: ({ children }) => children,
+    useFocusEffect: (effet) => {
+      mockDernierEffetFocus = effet;
+      useEffect(effet, [effet]);
+    },
+  };
+});
 jest.mock('@/lib/auth-context', () => ({ useAuth: jest.fn() }));
+
+async function simulerRetourSurEcran() {
+  await act(async () => {
+    mockDernierEffetFocus();
+  });
+}
 
 import { Alert } from 'react-native';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
@@ -86,6 +104,58 @@ describe('MyReservationsScreen : réservation annulée par l’organisateur (#14
     await attendreQue(() => screen.queryByText('Concert de jazz') !== null);
 
     expect(screen.queryByText(/Motif de l'annulation/)).toBeNull();
+  });
+});
+
+describe("MyReservationsScreen : retour sur l'onglet (#175)", () => {
+  const fetchOriginal = global.fetch;
+
+  beforeEach(() => {
+    useAuth.mockReturnValue({ token: 'jeton-spec', user: { id: 5, role: 'spectateur' } });
+  });
+  afterEach(() => {
+    global.fetch = fetchOriginal;
+  });
+
+  it('recharge la liste et affiche une réservation faite entre-temps, sans rafraîchir la page', async () => {
+    const autreEvenement = { id: 2, titre: 'Concert de rock', dateHeure: '2099-12-05T19:00:00Z', tarif: 35, afficheUrl: null };
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce(reponse({ success: true, data: [reservation({})] }))
+      .mockResolvedValueOnce(
+        reponse({
+          success: true,
+          data: [
+            reservation({}),
+            reservation({ id: 2, evenementId: 2, evenement: autreEvenement, siege: { id: 201, numeroRangee: 2, numeroColonne: 3 } }),
+          ],
+        }),
+      );
+
+    await render(<MyReservationsScreen />);
+    await attendreQue(() => screen.queryByText('Concert de jazz') !== null);
+    expect(screen.queryByText('Concert de rock')).toBeNull();
+
+    await simulerRetourSurEcran();
+    await attendreQue(() => screen.queryByText('Concert de rock') !== null);
+
+    expect(screen.getByText('Concert de jazz')).toBeTruthy();
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("efface l'erreur précédente quand le rechargement réussit", async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce(reponse({ success: false, error: 'Panne serveur' }, false))
+      .mockResolvedValueOnce(reponse({ success: true, data: [reservation({})] }));
+
+    await render(<MyReservationsScreen />);
+    await attendreQue(() => screen.queryByText('Panne serveur') !== null);
+
+    await simulerRetourSurEcran();
+    await attendreQue(() => screen.queryByText('Concert de jazz') !== null);
+
+    expect(screen.queryByText('Panne serveur')).toBeNull();
   });
 });
 
