@@ -1,4 +1,5 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { io } from 'socket.io-client';
@@ -6,6 +7,7 @@ import { io } from 'socket.io-client';
 import { LegendeSections, styleSection } from '@/components/legende-sections';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { VentesParSection } from '@/components/ventes-par-section';
 import { API_URL, SOCKET_URL } from '@/constants/api';
 import { MaxContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -45,6 +47,7 @@ export default function VentesEvenementScreen() {
   const { id } = useLocalSearchParams();
   const { token } = useAuth();
   const theme = useTheme();
+  const router = useRouter();
   const [ventes, setVentes] = useState(null);
   const [erreur, setErreur] = useState('');
   const [miseAJour, setMiseAJour] = useState(null);
@@ -165,7 +168,7 @@ export default function VentesEvenementScreen() {
     }
   }
 
-  const { evenement, salle, totaux, recette, sections, sieges } = ventes;
+  const { evenement, salle, totaux, recette, sections, parSection, sieges } = ventes;
   // Le siège choisi peut avoir été libéré entretemps (rafraîchissement) : le panneau disparaît alors.
   const siegeChoisi = sieges.find((s) => s.id === siegeChoisiId && s.reservation);
   const tauxRemplissage = totaux.total > 0 ? Math.round((totaux.vendus / totaux.total) * 100) : 0;
@@ -195,6 +198,15 @@ export default function VentesEvenementScreen() {
                   : 'Connexion en direct en cours…'}
             </ThemedText>
           </View>
+          {/* Nouvelle séance (#23) : le formulaire de création s'ouvre prérempli, seule la date reste à choisir. */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push(`/organisateur/evenements/nouveau?depuis=${evenement.id}`)}
+            style={[styles.dupliquer, { borderColor: theme.border }]}
+          >
+            <Feather name="copy" size={16} color={theme.text} />
+            <ThemedText type="smallBold">Dupliquer pour une nouvelle séance</ThemedText>
+          </Pressable>
         </View>
 
         <View style={styles.chiffres}>
@@ -220,6 +232,8 @@ export default function VentesEvenementScreen() {
             <View style={[styles.barreSegment, { flex: totaux.libres }]} />
           </View>
         </View>
+
+        <VentesParSection parSection={parSection} />
 
         <View style={styles.plan}>
           <ThemedText type="smallBold">Plan de salle</ThemedText>
@@ -346,6 +360,17 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, alignItems: 'center' },
   page: { width: '100%', padding: 24, gap: 24 },
   entete: { gap: 4 },
+  dupliquer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginTop: 8,
+  },
   titre: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
   direct: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   pointDirect: { width: 8, height: 8, borderRadius: 4 },
