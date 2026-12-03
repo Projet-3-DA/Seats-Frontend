@@ -707,3 +707,62 @@ describe('EventSeatMapScreen : resynchroniser après une confirmation qui échou
     expect(screen.queryByTestId('sieges-perdus')).toBeNull();
   });
 });
+
+describe('EventSeatMapScreen : personnes qui consultent le plan (#145)', () => {
+  const fetchOriginal = global.fetch;
+
+  beforeEach(() => {
+    useAuth.mockReturnValue({ token: 'jeton', user: { id: 5, role: 'spectateur' } });
+    global.fetch = jest.fn().mockResolvedValue(reponse({ success: true, data: plan }));
+  });
+  afterEach(() => {
+    global.fetch = fetchOriginal;
+    jest.clearAllMocks();
+  });
+
+  async function afficherPlan() {
+    await render(<EventSeatMapScreen />);
+    await attendreQue(() => screen.queryByText('Salle A') !== null);
+  }
+  const recevoir = (data) => act(async () => globalThis.socketTest.recevoir('plan:consultations', data));
+
+  it("rejoint le plan de l'événement à la connexion, et n'affiche rien tant que le serveur n'a pas compté", async () => {
+    await afficherPlan();
+    await act(async () => globalThis.socketTest.recevoir('connect'));
+
+    expect(globalThis.socketTest.socket.emit).toHaveBeenCalledWith('plan:rejoindre', 1);
+    expect(screen.queryByText(/consulte/)).toBeNull();
+  });
+
+  it('affiche le nombre reçu et le met à jour à chaque arrivée ou départ, sans recharger', async () => {
+    await afficherPlan();
+
+    await recevoir({ evenementId: 1, nombre: 1 });
+    expect(screen.getByText('Vous êtes la seule personne à consulter ce plan en ce moment.')).toBeTruthy();
+
+    await recevoir({ evenementId: 1, nombre: 3 });
+    expect(screen.getByText('3 personnes consultent ce plan en ce moment, vous compris.')).toBeTruthy();
+
+    await recevoir({ evenementId: 1, nombre: 2 });
+    expect(screen.getByText('2 personnes consultent ce plan en ce moment, vous compris.')).toBeTruthy();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignore le nombre d'un autre événement", async () => {
+    await afficherPlan();
+
+    await recevoir({ evenementId: 1, nombre: 2 });
+    await recevoir({ evenementId: 99, nombre: 40 });
+
+    expect(screen.getByText('2 personnes consultent ce plan en ce moment, vous compris.')).toBeTruthy();
+    expect(screen.queryByText(/40 personnes/)).toBeNull();
+  });
+
+  it("l'affiche aussi à un visiteur qui n'est pas connecté", async () => {
+    useAuth.mockReturnValue({ token: null, user: null });
+    await afficherPlan();
+
+    await recevoir({ evenementId: 1, nombre: 4 });
+    expect(screen.getByText('4 personnes consultent ce plan en ce moment, vous compris.')).toBeTruthy();
+  });
+});

@@ -26,6 +26,12 @@ function formatTempsRestant(secondes) {
   return `${Math.floor(secondes / 60)}:${String(secondes % 60).padStart(2, '0')}`;
 }
 
+// Phrase sous le titre du plan (#145). Le nombre me compte : à 1, je suis seul sur le plan.
+function texteConsultations(nombre) {
+  if (nombre <= 1) return 'Vous êtes la seule personne à consulter ce plan en ce moment.';
+  return `${nombre} personnes consultent ce plan en ce moment, vous compris.`;
+}
+
 export default function EventSeatMapScreen() {
   const { id } = useLocalSearchParams();
   const { token, user } = useAuth();
@@ -47,6 +53,8 @@ export default function EventSeatMapScreen() {
   // les sièges choisis, qui part du premier siège et n'est pas relancé par les suivants.
   const [echeance, setEcheance] = useState(null);
   const [maintenant, setMaintenant] = useState(() => Date.now());
+  // Nombre de personnes sur ce plan en ce moment, moi compris (#145) ; null tant que le serveur n'a rien dit.
+  const [consultations, setConsultations] = useState(null);
   const socketRef = useRef(null);
   // Copie de la sélection lisible depuis les écouteurs du socket et après un `await`.
   const selectionRef = useRef(selection);
@@ -144,6 +152,11 @@ export default function EventSeatMapScreen() {
       setEcheance(null);
       setErreurReservation(messagePlafond(siegeIds.length));
     });
+    // Le serveur n'envoie que le nombre, jamais qui consulte (#145). Il compte une seule fois un compte
+    // ouvert dans plusieurs onglets, et diffuse à chaque arrivée ou départ : rien à recharger ici.
+    socket.on('plan:consultations', ({ evenementId: concerne, nombre }) => {
+      if (concerne === evenementId) setConsultations(nombre);
+    });
     socket.on('sieges:reserves', ({ siegeIds }) => {
       setSelectionsAutres((p) => retirer(p, siegeIds));
       setPlan((p) => p && { ...p, sieges: p.sieges.map((s) => (siegeIds.includes(s.id) ? { ...s, etat: 'reserve' } : s)) });
@@ -152,6 +165,7 @@ export default function EventSeatMapScreen() {
     return () => {
       socket.disconnect();
       setSelectionsAutres(new Set());
+      setConsultations(null);
     };
   }, [id, token]);
 
@@ -299,6 +313,11 @@ export default function EventSeatMapScreen() {
       showsVerticalScrollIndicator
     >
       <ThemedText type="title">{plan.salle.nom}</ThemedText>
+      {consultations !== null && (
+        <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+          {texteConsultations(consultations)}
+        </ThemedText>
+      )}
 
       <ScrollView
         testID="grille-sieges"
