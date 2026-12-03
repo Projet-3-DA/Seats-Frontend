@@ -215,6 +215,15 @@ export default function EventSeatMapScreen() {
         body: JSON.stringify({ evenementId: Number(id), siegeIds: Array.from(selection) }),
       });
       const json = await res.json();
+      if (res.status === 410) {
+        // Le délai (ou le plafond) a expiré juste avant que le serveur reçoive la confirmation (#164) :
+        // toute la sélection envoyée n'est plus valable, comme pour une expiration détectée par le socket.
+        selectionRef.current = new Set();
+        setSelection(new Set());
+        setEcheance(null);
+        setErreurReservation(json.error || 'Le délai de sélection est écoulé : veuillez resélectionner vos sièges.');
+        return;
+      }
       if (!res.ok || !json.success) {
         throw new Error(json.error || 'Échec de la réservation.');
       }
