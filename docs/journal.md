@@ -236,3 +236,18 @@
 - **Blocage** :
   - Frontend PR #161 : la demande de changements du 26 novembre n'est pas encore réglée.
 - **Décisions** : aucune nouvelle décision.
+
+## Jeudi 3 décembre
+- **Présences** : Glodie, Delavie, Yanis, Junior.
+- **Avancé** :
+  - Terminé (fusionné dans `main`) :
+    - Journal du lundi 30 novembre, par Junior (frontend PR #173), approuvé et fusionné par Yanis le 30 novembre.
+  - Delavie a fermé l'issue #150 (le plan d'une grande salle dépasse l'écran sans pouvoir défiler) le 3 décembre.
+  - L'issue #145, assignée à Delavie, a été modifiée le 3 décembre à la suite de la décision ci-dessous. Elle s'intitule maintenant « Voir le nombre d'utilisateurs qui consultent le plan de salle ».
+  - En révision :
+    - #23 — Dupliquer un événement existant pour créer rapidement une nouvelle séance, par Delavie (backend PR #52) : toujours en attente d'une revue.
+    - #40 — Indicateur de connexion perdue/rétablie et blocage des actions, par Glodie (frontend PR #161) : toujours des changements demandés.
+- **Blocage** :
+  - Frontend PR #161 : la demande de changements du 26 novembre n'est pas encore réglée.
+- **Décisions** :
+  - #145 : le plan de salle affiche seulement le nombre d'utilisateurs qui consultent les sièges, et non plus la liste des personnes connectées. Raison : on ne veut pas exposer d'informations aussi confidentielles sur les autres utilisateurs.
