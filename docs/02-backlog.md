@@ -81,7 +81,7 @@ numéro réel attribué par GitHub à la création.
 | [#22](../../../issues/22) | Voir des statistiques simples de vente par section | Suivi organisateur | Should | 3 | 3 |
 | [#23](../../../issues/23) | Dupliquer un événement existant pour créer rapidement une nouvelle séance | Événements | Could | 2 | — |
 | [#114](../../../issues/114) | Se connecter avec Google et Microsoft (OpenID Connect) | Comptes | Could | 5 | 3 |
-| [#176](../../../issues/176) | Limiter chaque spectateur à 8 billets et 3 transactions par événement | Réservations | À décider | 3 | — |
+| [#176](../../../issues/176) | Limiter chaque spectateur à 8 billets et 3 transactions par événement | Réservations | Should | 3 | — |
 
 ## Won't (hors portée cette session)
 
