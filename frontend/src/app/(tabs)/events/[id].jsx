@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { LegendeSections, styleSection } from '@/components/legende-sections';
@@ -26,6 +26,12 @@ function formatTempsRestant(secondes) {
   return `${Math.floor(secondes / 60)}:${String(secondes % 60).padStart(2, '0')}`;
 }
 
+// Phrase sous le titre du plan (#145). Le nombre me compte : à 1, je suis seul sur le plan.
+function texteConsultations(nombre) {
+  if (nombre <= 1) return 'Vous êtes la seule personne à consulter ce plan en ce moment.';
+  return `${nombre} personnes consultent ce plan en ce moment, vous compris.`;
+}
+
 export default function EventSeatMapScreen() {
   const { id } = useLocalSearchParams();
   const { token, user } = useAuth();
@@ -47,7 +53,12 @@ export default function EventSeatMapScreen() {
   // les sièges choisis, qui part du premier siège et n'est pas relancé par les suivants.
   const [echeance, setEcheance] = useState(null);
   const [maintenant, setMaintenant] = useState(() => Date.now());
+  // Nombre de personnes sur ce plan en ce moment, moi compris (#145) ; null tant que le serveur n'a rien dit.
+  const [consultations, setConsultations] = useState(null);
   const socketRef = useRef(null);
+  // Vrai tant que l'écran du plan est affiché (#145) : un onglet de l'application gardé en arrière-plan
+  // ne doit plus compter comme une personne qui consulte le plan.
+  const surLePlanRef = useRef(false);
   // Copie de la sélection lisible depuis les écouteurs du socket et après un `await`.
   const selectionRef = useRef(selection);
   useEffect(() => {
@@ -123,7 +134,9 @@ export default function EventSeatMapScreen() {
     socketRef.current = socket;
     const retirer = (ensemble, ids) => new Set([...ensemble].filter((s) => !ids.includes(s)));
 
-    socket.on('connect', () => socket.emit('plan:rejoindre', evenementId));
+    socket.on('connect', () => {
+      if (surLePlanRef.current) socket.emit('plan:rejoindre', evenementId);
+    });
     // Liste complète des sièges tenus par les autres : envoyée en rejoignant le plan, et de nouveau
     // après un échec de confirmation (#39). Un siège qu'un autre tient ne peut plus être dans ma sélection.
     socket.on('plan:selections', ({ siegeIds }) => {
@@ -144,16 +157,54 @@ export default function EventSeatMapScreen() {
       setEcheance(null);
       setErreurReservation(messagePlafond(siegeIds.length));
     });
+    // Le serveur n'envoie que le nombre, jamais qui consulte (#145). Il compte une seule fois un compte
+    // ouvert dans plusieurs onglets, et diffuse à chaque arrivée ou départ : rien à recharger ici.
+    socket.on('plan:consultations', ({ evenementId: concerne, nombre }) => {
+      if (concerne === evenementId) setConsultations(nombre);
+    });
     socket.on('sieges:reserves', ({ siegeIds }) => {
       setSelectionsAutres((p) => retirer(p, siegeIds));
       setPlan((p) => p && { ...p, sieges: p.sieges.map((s) => (siegeIds.includes(s.id) ? { ...s, etat: 'reserve' } : s)) });
     });
 
+    // Sur le web, quitter la page (autre site, lien externe) peut la garder en mémoire avec sa connexion
+    // ouverte : elle compterait encore (#145). On coupe en partant, et on se reconnecte si elle est restaurée.
+    const surWeb = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+    const enPartant = () => socket.disconnect();
+    const auRetour = (e) => {
+      if (e.persisted) socket.connect();
+    };
+    if (surWeb) {
+      window.addEventListener('pagehide', enPartant);
+      window.addEventListener('pageshow', auRetour);
+    }
+
     return () => {
+      if (surWeb) {
+        window.removeEventListener('pagehide', enPartant);
+        window.removeEventListener('pageshow', auRetour);
+      }
       socket.disconnect();
       setSelectionsAutres(new Set());
+      setConsultations(null);
     };
   }, [id, token]);
+
+  // Passer à un autre onglet de l'application garde cet écran monté, socket compris : on sort du plan en
+  // perdant le focus et on y rentre en le retrouvant (#145). Le serveur renvoie alors les sièges en
+  // sélection et le nombre de personnes, à jour.
+  useFocusEffect(
+    useCallback(() => {
+      const evenementId = Number(id);
+      surLePlanRef.current = true;
+      if (socketRef.current?.connected) socketRef.current.emit('plan:rejoindre', evenementId);
+      return () => {
+        surLePlanRef.current = false;
+        socketRef.current?.emit('plan:quitter', evenementId);
+        setConsultations(null);
+      };
+    }, [id]),
+  );
 
   function basculerSelection(siege) {
     if (siege.etat !== 'libre') return;
@@ -308,6 +359,11 @@ export default function EventSeatMapScreen() {
       showsVerticalScrollIndicator
     >
       <ThemedText type="title">{plan.salle.nom}</ThemedText>
+      {consultations !== null && (
+        <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+          {texteConsultations(consultations)}
+        </ThemedText>
+      )}
 
       <ScrollView
         testID="grille-sieges"
