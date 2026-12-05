@@ -32,8 +32,8 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { useAuth } from '@/lib/auth-context';
 import EventSeatMapScreen from '../[id]';
 
-function reponse(json, ok = true) {
-  return { ok, json: async () => json };
+function reponse(json, ok = true, status = ok ? 200 : 400) {
+  return { ok, status, json: async () => json };
 }
 
 const plan = {
@@ -720,6 +720,35 @@ describe('EventSeatMapScreen : resynchroniser après une confirmation qui échou
     expect(screen.getByText('Salle A')).toBeTruthy();
     expect(screen.getByText('Réserver (1)')).toBeTruthy();
     expect(screen.queryByTestId('sieges-perdus')).toBeNull();
+  });
+});
+
+describe('EventSeatMapScreen : confirmation refusée après l’expiration de la sélection (#164)', () => {
+  const fetchOriginal = global.fetch;
+
+  afterEach(() => {
+    global.fetch = fetchOriginal;
+    jest.clearAllMocks();
+  });
+
+  it('vide la sélection et affiche le message du serveur (410), sans recharger le plan', async () => {
+    useAuth.mockReturnValue({ token: 'jeton', user: { id: 5, role: 'spectateur' } });
+    global.fetch = jest.fn().mockResolvedValue(reponse({ success: true, data: plan }));
+    await render(<EventSeatMapScreen />);
+    await attendreQue(() => screen.queryByText('Salle A') !== null);
+
+    await fireEvent.press(screen.getByTestId('siege-101'));
+    await attendreQue(() => screen.queryByText('Réserver (1)') !== null);
+    global.fetch = jest.fn().mockResolvedValueOnce(
+      reponse({ success: false, error: 'Le délai de sélection est écoulé : veuillez resélectionner vos sièges.' }, false, 410),
+    );
+    await fireEvent.press(screen.getByText('Réserver (1)'));
+    await fireEvent.press(screen.getByText('Confirmer'));
+
+    await attendreQue(() => screen.queryByText(/Le délai de sélection est écoulé/) !== null);
+    expect(screen.getByText('Réserver')).toBeTruthy();
+    expect(screen.queryByText(/Confirmer votre réservation/)).toBeNull();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 });
 
