@@ -752,6 +752,116 @@ describe('EventSeatMapScreen : confirmation refusée après l’expiration de la
   });
 });
 
+describe('EventSeatMapScreen : limite de 8 billets et 3 réservations par événement (#176)', () => {
+  const fetchOriginal = global.fetch;
+  const planDeuxLibres = {
+    ...plan,
+    sieges: [
+      { id: 101, rangee: 1, colonne: 1, etat: 'libre' },
+      { id: 102, rangee: 1, colonne: 2, etat: 'libre' },
+      { id: 103, rangee: 1, colonne: 3, etat: 'reserve' },
+    ],
+  };
+  const quota = (billetsRestants, transactionsRestantes) => ({
+    evenementId: 1,
+    billetsRestants,
+    transactionsRestantes,
+    maxBillets: 8,
+    maxTransactions: 3,
+  });
+  const recevoirQuota = (data) => act(async () => globalThis.socketTest.recevoir('quota:maj', data));
+
+  beforeEach(() => {
+    useAuth.mockReturnValue({ token: 'jeton', user: { id: 5, role: 'spectateur' } });
+    global.fetch = jest.fn().mockResolvedValue(reponse({ success: true, data: planDeuxLibres }));
+  });
+  afterEach(() => {
+    global.fetch = fetchOriginal;
+    globalThis.reponseSelection = undefined;
+    jest.clearAllMocks();
+  });
+
+  async function afficherPlan() {
+    await render(<EventSeatMapScreen />);
+    await attendreQue(() => screen.queryByText('Salle A') !== null);
+  }
+
+  it("n'affiche rien tant que le serveur n'a pas envoyé le quota, puis ce qu'il reste", async () => {
+    await afficherPlan();
+    expect(screen.queryByTestId('quota')).toBeNull();
+
+    await recevoirQuota(quota(8, 3));
+    expect(screen.getByText('Il vous reste 8 billets sur 8 et 3 réservations sur 3 pour cet événement.')).toBeTruthy();
+  });
+
+  it('se met à jour quand un siège est choisi dans un autre onglet, sans recharger', async () => {
+    await afficherPlan();
+    await recevoirQuota(quota(3, 2));
+    await recevoirQuota(quota(1, 1));
+
+    expect(screen.getByText('Il vous reste 1 billet sur 8 et 1 réservation sur 3 pour cet événement.')).toBeTruthy();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignore le quota d'un autre événement", async () => {
+    await afficherPlan();
+    await recevoirQuota(quota(5, 2));
+    await recevoirQuota({ ...quota(0, 0), evenementId: 99 });
+
+    expect(screen.getByText('Il vous reste 5 billets sur 8 et 2 réservations sur 3 pour cet événement.')).toBeTruthy();
+  });
+
+  it('accepte le 8e siège, puis affiche le refus du serveur pour le 9e sans le sélectionner', async () => {
+    await afficherPlan();
+    await recevoirQuota(quota(1, 3));
+
+    await fireEvent.press(screen.getByTestId('siege-101')); // 8e billet
+    await attendreQue(() => screen.queryByText('Réserver (1)') !== null);
+    await recevoirQuota(quota(0, 3));
+    expect(screen.getByText('Vous avez atteint vos 8 billets et 3 réservations sur 3 pour cet événement.')).toBeTruthy();
+
+    const refus = 'Vous avez atteint la limite de 8 billets pour cet événement (sièges réservés et sélectionnés compris).';
+    globalThis.reponseSelection = { ok: false, error: refus };
+    await fireEvent.press(screen.getByTestId('siege-102')); // 9e billet
+    await attendreQue(() => screen.queryByText(refus) !== null);
+    expect(screen.getByText('Réserver (1)')).toBeTruthy();
+  });
+
+  it('dit au spectateur qu’il a fait ses 3 réservations', async () => {
+    await afficherPlan();
+    await recevoirQuota(quota(4, 0));
+
+    expect(
+      screen.getByText('Vous avez fait vos 3 réservations pour cet événement : vous ne pouvez plus en faire d’autre.'),
+    ).toBeTruthy();
+  });
+
+  it('4e réservation refusée (403) : message du serveur, sélection vidée et rendue aux autres', async () => {
+    await afficherPlan();
+    await fireEvent.press(screen.getByTestId('siege-101'));
+    await attendreQue(() => screen.queryByText('Réserver (1)') !== null);
+    const refus = 'Vous avez atteint la limite de 3 réservations confirmées pour cet événement.';
+    global.fetch = jest.fn().mockResolvedValueOnce(reponse({ success: false, error: refus }, false, 403));
+
+    await fireEvent.press(screen.getByText('Réserver (1)'));
+    await fireEvent.press(screen.getByText('Confirmer'));
+
+    await attendreQue(() => screen.queryByText(refus) !== null);
+    expect(screen.getByText('Réserver')).toBeTruthy();
+    expect(screen.queryByText(/Confirmer votre réservation/)).toBeNull();
+    expect(screen.queryByText(/Temps restant/)).toBeNull();
+    expect(globalThis.socketTest.socket.emit).toHaveBeenCalledWith('siege:deselectionner', { evenementId: 1, siegeId: 101 });
+  });
+
+  it("ne l'affiche pas à un organisateur", async () => {
+    useAuth.mockReturnValue({ token: 'jeton', user: { id: 5, role: 'organisateur' } });
+    await afficherPlan();
+    await recevoirQuota(quota(8, 3));
+
+    expect(screen.queryByTestId('quota')).toBeNull();
+  });
+});
+
 describe('EventSeatMapScreen : personnes qui consultent le plan (#145)', () => {
   const fetchOriginal = global.fetch;
 

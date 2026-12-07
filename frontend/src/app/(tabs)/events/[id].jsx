@@ -32,6 +32,20 @@ function texteConsultations(nombre) {
   return `${nombre} personnes consultent ce plan en ce moment, vous compris.`;
 }
 
+// Ce qu'il reste au spectateur sur l'événement (#176) : au plus 8 billets (réservés et sélectionnés, tous
+// onglets confondus) et 3 réservations confirmées. Les nombres viennent du serveur, qui fait foi.
+function texteQuota({ billetsRestants, transactionsRestantes, maxBillets, maxTransactions }) {
+  if (transactionsRestantes === 0) {
+    return `Vous avez fait vos ${maxTransactions} réservations pour cet événement : vous ne pouvez plus en faire d’autre.`;
+  }
+  const billets =
+    billetsRestants === 0
+      ? `Vous avez atteint vos ${maxBillets} billets`
+      : `Il vous reste ${billetsRestants} ${billetsRestants === 1 ? 'billet' : 'billets'} sur ${maxBillets}`;
+  const reservations = `${transactionsRestantes} ${transactionsRestantes === 1 ? 'réservation' : 'réservations'} sur ${maxTransactions}`;
+  return `${billets} et ${reservations} pour cet événement.`;
+}
+
 export default function EventSeatMapScreen() {
   const { id } = useLocalSearchParams();
   const { token, user } = useAuth();
@@ -55,6 +69,8 @@ export default function EventSeatMapScreen() {
   const [maintenant, setMaintenant] = useState(() => Date.now());
   // Nombre de personnes sur ce plan en ce moment, moi compris (#145) ; null tant que le serveur n'a rien dit.
   const [consultations, setConsultations] = useState(null);
+  // Billets et réservations qu'il me reste sur cet événement (#176) ; null tant que le serveur n'a rien dit.
+  const [quota, setQuota] = useState(null);
   const socketRef = useRef(null);
   // Vrai tant que l'écran du plan est affiché (#145) : un onglet de l'application gardé en arrière-plan
   // ne doit plus compter comme une personne qui consulte le plan.
@@ -162,6 +178,11 @@ export default function EventSeatMapScreen() {
     socket.on('plan:consultations', ({ evenementId: concerne, nombre }) => {
       if (concerne === evenementId) setConsultations(nombre);
     });
+    // Envoyé à tous mes onglets à chaque sélection, libération, réservation ou annulation (#176) : un siège
+    // choisi dans un autre onglet ou sur un autre appareil diminue aussi ce qui me reste ici.
+    socket.on('quota:maj', ({ evenementId: concerne, ...restant }) => {
+      if (concerne === evenementId) setQuota(restant);
+    });
     socket.on('sieges:reserves', ({ siegeIds }) => {
       setSelectionsAutres((p) => retirer(p, siegeIds));
       setPlan((p) => p && { ...p, sieges: p.sieges.map((s) => (siegeIds.includes(s.id) ? { ...s, etat: 'reserve' } : s)) });
@@ -187,6 +208,7 @@ export default function EventSeatMapScreen() {
       socket.disconnect();
       setSelectionsAutres(new Set());
       setConsultations(null);
+      setQuota(null);
     };
   }, [id, token]);
 
@@ -266,6 +288,18 @@ export default function EventSeatMapScreen() {
         body: JSON.stringify({ evenementId: Number(id), siegeIds: Array.from(selection) }),
       });
       const json = await res.json();
+      if (res.status === 403) {
+        // Limite de billets ou de réservations atteinte (#176), par exemple depuis un autre onglet : ces
+        // sièges ne pourront pas être confirmés, on les rend tout de suite aux autres spectateurs.
+        [...selectionRef.current].forEach((siegeId) =>
+          socketRef.current?.emit('siege:deselectionner', { evenementId: Number(id), siegeId }),
+        );
+        selectionRef.current = new Set();
+        setSelection(new Set());
+        setEcheance(null);
+        setErreurReservation(json.error || 'Vous avez atteint la limite de réservations pour cet événement.');
+        return;
+      }
       if (res.status === 410) {
         // Le délai (ou le plafond) a expiré juste avant que le serveur reçoive la confirmation (#164) :
         // toute la sélection envoyée n'est plus valable, comme pour une expiration détectée par le socket.
@@ -466,6 +500,12 @@ export default function EventSeatMapScreen() {
       {succes && selection.size === 0 && !erreurReservation && (
         <ThemedText type="small" style={styles.succesTexte}>
           Réservation confirmée !
+        </ThemedText>
+      )}
+
+      {reservationOuverte && quota && (
+        <ThemedText testID="quota" type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+          {texteQuota(quota)}
         </ThemedText>
       )}
 
