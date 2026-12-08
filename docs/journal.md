@@ -260,3 +260,20 @@
   - #145 : le plan de salle affiche seulement le nombre d'utilisateurs qui consultent les sièges, et non plus la liste des personnes connectées. Raison : on ne veut pas exposer d'informations aussi confidentielles sur les autres utilisateurs. L'issue #145 a été modifiée en conséquence.
   - #176 : chaque spectateur est limité à 8 billets et à 3 transactions par événement. Raison : pendant la présentation orale, les personnes présentes essaieront l'application sur leur téléphone en scannant un code QR ; la limite les empêche de sélectionner tous les sièges d'un coup et de bloquer les autres. L'idée d'un budget fixe de 200 $ a été écartée : elle ne limitait rien pour un événement gratuit et aurait soulevé des questions de paiement.
   - #151 : l'équipe reste sur Render pour l'hébergement et abandonne Vercel. Yanis a fermé l'issue (« Finalement on ne le fait pas »). La raison n'a pas été précisée.
+
+## Lundi 7 décembre
+- **Rencontre** : en ligne.
+- **Présences** : Glodie, Delavie, Yanis, Junior.
+- **Avancé** :
+  - Terminé (fusionné dans `main`) :
+    - Journal du jeudi 3 décembre, par Junior (frontend PR #180), approuvé et fusionné par Yanis le 4 décembre.
+    - Documentation du backlog et du sprint 3 mise à jour pour #145, #175 et #176, par Junior (frontend PR #181), approuvée et fusionnée par Yanis le 4 décembre.
+    - #145 — Voir le nombre d'utilisateurs qui consultent le plan de salle, par Delavie (backend PR #54, frontend PR #179), approuvées et fusionnées par Yanis le 4 décembre. L'issue est fermée.
+    - #164 — Refuser une confirmation arrivée après l'expiration de la sélection, par Glodie (backend PR #53, frontend PR #178), approuvées et fusionnées par Yanis le 5 décembre. L'issue reste ouverte.
+    - #176 — Limiter chaque spectateur à 8 billets et 3 transactions par événement, par Yanis (backend PR #55, frontend PR #182), ouvertes le 6 décembre, approuvées et fusionnées par Junior le 7 décembre. Yanis a fermé l'issue le 6 décembre, avant la fusion.
+    - #23 — Dupliquer un événement existant, par Delavie (backend PR #52), approuvée et fusionnée par Junior le 7 décembre. Delavie a fermé l'issue le 6 décembre, avant la fusion.
+  - En révision :
+    - #40 — Indicateur de connexion perdue/rétablie et blocage des actions, par Glodie (frontend PR #161) : pas de nouveau changement depuis le 3 décembre.
+- **Blocage** :
+  - Frontend PR #161 : la demande de changements du 26 novembre n'est pas encore réglée.
+- **Décisions** : aucune nouvelle décision.
