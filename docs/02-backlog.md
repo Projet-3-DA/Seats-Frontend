@@ -72,6 +72,7 @@ numéro réel attribué par GitHub à la création.
 | [#20](../../../issues/20) | Suspendre/réactiver un compte (admin) | Administration | 3 | 3 |
 | [#41](../../../issues/41) | Bloquer la connexion d'un compte suspendu + règle de visibilité | Administration | 2 | 3 |
 | [#42](../../../issues/42) | Naviguer entre les pages via une barre de navigation commune | Infrastructure | 2 | 1 |
+| [#145](../../../issues/145) | Voir le nombre d'utilisateurs qui consultent le plan de salle | Réservations | 3 | 3 |
 ## Les récits `should` et `could`
 
 | # | Récit | Épique | MoSCoW | Points | Sprint |
@@ -80,6 +81,7 @@ numéro réel attribué par GitHub à la création.
 | [#22](../../../issues/22) | Voir des statistiques simples de vente par section | Suivi organisateur | Should | 3 | 3 |
 | [#23](../../../issues/23) | Dupliquer un événement existant pour créer rapidement une nouvelle séance | Événements | Could | 2 | — |
 | [#114](../../../issues/114) | Se connecter avec Google et Microsoft (OpenID Connect) | Comptes | Could | 5 | 3 |
+| [#176](../../../issues/176) | Limiter chaque spectateur à 8 billets et 3 transactions par événement | Réservations | Should | 3 | — |
 
 ## Won't (hors portée cette session)
 

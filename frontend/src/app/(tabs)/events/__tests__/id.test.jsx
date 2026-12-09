@@ -1,4 +1,17 @@
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ id: '1' }) }));
+// useFocusEffect : l'écran a le focus dès son affichage. `globalThis.perdreFocus` simule le passage à un
+// autre onglet de l'application (#145).
+jest.mock('expo-router', () => {
+  const { useEffect } = require('react');
+  return {
+    useLocalSearchParams: () => ({ id: '1' }),
+    useFocusEffect: (effet) =>
+      useEffect(() => {
+        const quitter = effet();
+        globalThis.perdreFocus = quitter;
+        return quitter;
+      }, [effet]),
+  };
+});
 jest.mock('@/lib/auth-context', () => ({ useAuth: jest.fn() }));
 // Faux socket : le serveur accepte toute sélection, et `socketTest.recevoir` simule un événement diffusé.
 jest.mock('socket.io-client', () => {
@@ -12,6 +25,8 @@ jest.mock('socket.io-client', () => {
     // Comme le vrai socket.io-client : disconnect() déclenche localement l'écouteur 'disconnect' encore
     // attaché (#40), pour pouvoir reproduire le bug d'un socket abandonné qui agit encore sur le composant.
     disconnect: jest.fn(() => ecouteurs.disconnect?.()),
+    connect: jest.fn(),
+    connected: false,
   };
   globalThis.socketTest = { socket, recevoir: (evt, data) => ecouteurs[evt]?.(data) };
   return { io: () => socket };
@@ -22,8 +37,8 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { useAuth } from '@/lib/auth-context';
 import EventSeatMapScreen from '../[id]';
 
-function reponse(json, ok = true) {
-  return { ok, json: async () => json };
+function reponse(json, ok = true, status = ok ? 200 : 400) {
+  return { ok, status, json: async () => json };
 }
 
 const plan = {
@@ -853,5 +868,265 @@ describe('EventSeatMapScreen : indicateur de connexion perdue/rétablie (#40)', 
     await act(async () => globalThis.socketTest.recevoir('connect'));
 
     expect(screen.queryByTestId('connexion-perdue')).toBeNull();
+
+    await act(async () => globalThis.socketTest.recevoir('disconnect'));
+
+    expect(screen.getByTestId('connexion-perdue')).toBeTruthy();
+    expect(screen.getByTestId('siege-101').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('siege-101'));
+    expect(screen.queryByText('Réserver (1)')).toBeNull();
+  });
+
+});
+
+describe('EventSeatMapScreen : confirmation refusée après l’expiration de la sélection (#164)', () => {
+  const fetchOriginal = global.fetch;
+
+  afterEach(() => {
+    global.fetch = fetchOriginal;
+    jest.clearAllMocks();
+  });
+
+  it('vide la sélection et affiche le message du serveur (410), sans recharger le plan', async () => {
+    useAuth.mockReturnValue({ token: 'jeton', user: { id: 5, role: 'spectateur' } });
+    global.fetch = jest.fn().mockResolvedValue(reponse({ success: true, data: plan }));
+    await render(<EventSeatMapScreen />);
+    await attendreQue(() => screen.queryByText('Salle A') !== null);
+
+    await fireEvent.press(screen.getByTestId('siege-101'));
+    await attendreQue(() => screen.queryByText('Réserver (1)') !== null);
+    global.fetch = jest.fn().mockResolvedValueOnce(
+      reponse({ success: false, error: 'Le délai de sélection est écoulé : veuillez resélectionner vos sièges.' }, false, 410),
+    );
+    await fireEvent.press(screen.getByText('Réserver (1)'));
+    await fireEvent.press(screen.getByText('Confirmer'));
+
+    await attendreQue(() => screen.queryByText(/Le délai de sélection est écoulé/) !== null);
+    expect(screen.getByText('Réserver')).toBeTruthy();
+    expect(screen.queryByText(/Confirmer votre réservation/)).toBeNull();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('EventSeatMapScreen : limite de 8 billets et 3 réservations par événement (#176)', () => {
+  const fetchOriginal = global.fetch;
+  const planDeuxLibres = {
+    ...plan,
+    sieges: [
+      { id: 101, rangee: 1, colonne: 1, etat: 'libre' },
+      { id: 102, rangee: 1, colonne: 2, etat: 'libre' },
+      { id: 103, rangee: 1, colonne: 3, etat: 'reserve' },
+    ],
+  };
+  const quota = (billetsRestants, transactionsRestantes) => ({
+    evenementId: 1,
+    billetsRestants,
+    transactionsRestantes,
+    maxBillets: 8,
+    maxTransactions: 3,
+  });
+  const recevoirQuota = (data) => act(async () => globalThis.socketTest.recevoir('quota:maj', data));
+
+  beforeEach(() => {
+    useAuth.mockReturnValue({ token: 'jeton', user: { id: 5, role: 'spectateur' } });
+    global.fetch = jest.fn().mockResolvedValue(reponse({ success: true, data: planDeuxLibres }));
+  });
+  afterEach(() => {
+    global.fetch = fetchOriginal;
+    globalThis.reponseSelection = undefined;
+    jest.clearAllMocks();
+  });
+
+  async function afficherPlan() {
+    await render(<EventSeatMapScreen />);
+    await attendreQue(() => screen.queryByText('Salle A') !== null);
+  }
+
+  it("n'affiche rien tant que le serveur n'a pas envoyé le quota, puis ce qu'il reste", async () => {
+    await afficherPlan();
+    expect(screen.queryByTestId('quota')).toBeNull();
+
+    await recevoirQuota(quota(8, 3));
+    expect(screen.getByText('Il vous reste 8 billets sur 8 et 3 réservations sur 3 pour cet événement.')).toBeTruthy();
+  });
+
+  it('se met à jour quand un siège est choisi dans un autre onglet, sans recharger', async () => {
+    await afficherPlan();
+    await recevoirQuota(quota(3, 2));
+    await recevoirQuota(quota(1, 1));
+
+    expect(screen.getByText('Il vous reste 1 billet sur 8 et 1 réservation sur 3 pour cet événement.')).toBeTruthy();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignore le quota d'un autre événement", async () => {
+    await afficherPlan();
+    await recevoirQuota(quota(5, 2));
+    await recevoirQuota({ ...quota(0, 0), evenementId: 99 });
+
+    expect(screen.getByText('Il vous reste 5 billets sur 8 et 2 réservations sur 3 pour cet événement.')).toBeTruthy();
+  });
+
+  it('accepte le 8e siège, puis affiche le refus du serveur pour le 9e sans le sélectionner', async () => {
+    await afficherPlan();
+    await recevoirQuota(quota(1, 3));
+
+    await fireEvent.press(screen.getByTestId('siege-101')); // 8e billet
+    await attendreQue(() => screen.queryByText('Réserver (1)') !== null);
+    await recevoirQuota(quota(0, 3));
+    expect(screen.getByText('Vous avez atteint vos 8 billets et 3 réservations sur 3 pour cet événement.')).toBeTruthy();
+
+    const refus = 'Vous avez atteint la limite de 8 billets pour cet événement (sièges réservés et sélectionnés compris).';
+    globalThis.reponseSelection = { ok: false, error: refus };
+    await fireEvent.press(screen.getByTestId('siege-102')); // 9e billet
+    await attendreQue(() => screen.queryByText(refus) !== null);
+    expect(screen.getByText('Réserver (1)')).toBeTruthy();
+  });
+
+  it('dit au spectateur qu’il a fait ses 3 réservations', async () => {
+    await afficherPlan();
+    await recevoirQuota(quota(4, 0));
+
+    expect(
+      screen.getByText('Vous avez fait vos 3 réservations pour cet événement : vous ne pouvez plus en faire d’autre.'),
+    ).toBeTruthy();
+  });
+
+  it('4e réservation refusée (403) : message du serveur, sélection vidée et rendue aux autres', async () => {
+    await afficherPlan();
+    await fireEvent.press(screen.getByTestId('siege-101'));
+    await attendreQue(() => screen.queryByText('Réserver (1)') !== null);
+    const refus = 'Vous avez atteint la limite de 3 réservations confirmées pour cet événement.';
+    global.fetch = jest.fn().mockResolvedValueOnce(reponse({ success: false, error: refus }, false, 403));
+
+    await fireEvent.press(screen.getByText('Réserver (1)'));
+    await fireEvent.press(screen.getByText('Confirmer'));
+
+    await attendreQue(() => screen.queryByText(refus) !== null);
+    expect(screen.getByText('Réserver')).toBeTruthy();
+    expect(screen.queryByText(/Confirmer votre réservation/)).toBeNull();
+    expect(screen.queryByText(/Temps restant/)).toBeNull();
+    expect(globalThis.socketTest.socket.emit).toHaveBeenCalledWith('siege:deselectionner', { evenementId: 1, siegeId: 101 });
+  });
+
+  it("ne l'affiche pas à un organisateur", async () => {
+    useAuth.mockReturnValue({ token: 'jeton', user: { id: 5, role: 'organisateur' } });
+    await afficherPlan();
+    await recevoirQuota(quota(8, 3));
+
+    expect(screen.queryByTestId('quota')).toBeNull();
+  });
+});
+
+describe('EventSeatMapScreen : personnes qui consultent le plan (#145)', () => {
+  const fetchOriginal = global.fetch;
+
+  beforeEach(() => {
+    useAuth.mockReturnValue({ token: 'jeton', user: { id: 5, role: 'spectateur' } });
+    global.fetch = jest.fn().mockResolvedValue(reponse({ success: true, data: plan }));
+  });
+  afterEach(() => {
+    global.fetch = fetchOriginal;
+    jest.clearAllMocks();
+  });
+
+  async function afficherPlan() {
+    await render(<EventSeatMapScreen />);
+    await attendreQue(() => screen.queryByText('Salle A') !== null);
+  }
+  const recevoir = (data) => act(async () => globalThis.socketTest.recevoir('plan:consultations', data));
+
+  it("rejoint le plan de l'événement à la connexion, et n'affiche rien tant que le serveur n'a pas compté", async () => {
+    await afficherPlan();
+    await act(async () => globalThis.socketTest.recevoir('connect'));
+
+    expect(globalThis.socketTest.socket.emit).toHaveBeenCalledWith('plan:rejoindre', 1);
+    expect(screen.queryByText(/consulte/)).toBeNull();
+  });
+
+  it('affiche le nombre reçu et le met à jour à chaque arrivée ou départ, sans recharger', async () => {
+    await afficherPlan();
+
+    await recevoir({ evenementId: 1, nombre: 1 });
+    expect(screen.getByText('Vous êtes la seule personne à consulter ce plan en ce moment.')).toBeTruthy();
+
+    await recevoir({ evenementId: 1, nombre: 3 });
+    expect(screen.getByText('3 personnes consultent ce plan en ce moment, vous compris.')).toBeTruthy();
+
+    await recevoir({ evenementId: 1, nombre: 2 });
+    expect(screen.getByText('2 personnes consultent ce plan en ce moment, vous compris.')).toBeTruthy();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignore le nombre d'un autre événement", async () => {
+    await afficherPlan();
+
+    await recevoir({ evenementId: 1, nombre: 2 });
+    await recevoir({ evenementId: 99, nombre: 40 });
+
+    expect(screen.getByText('2 personnes consultent ce plan en ce moment, vous compris.')).toBeTruthy();
+    expect(screen.queryByText(/40 personnes/)).toBeNull();
+  });
+
+  it("l'affiche aussi à un visiteur qui n'est pas connecté", async () => {
+    useAuth.mockReturnValue({ token: null, user: null });
+    await afficherPlan();
+
+    await recevoir({ evenementId: 1, nombre: 4 });
+    expect(screen.getByText('4 personnes consultent ce plan en ce moment, vous compris.')).toBeTruthy();
+  });
+});
+
+describe('EventSeatMapScreen : ne plus compter qui a quitté le plan (#145)', () => {
+  const fetchOriginal = global.fetch;
+
+  beforeEach(() => {
+    useAuth.mockReturnValue({ token: 'jeton', user: { id: 5, role: 'spectateur' } });
+    global.fetch = jest.fn().mockResolvedValue(reponse({ success: true, data: plan }));
+  });
+  afterEach(() => {
+    global.fetch = fetchOriginal;
+    jest.clearAllMocks();
+  });
+
+  it("sort du plan en passant à un autre onglet de l'application, et n'affiche plus le nombre", async () => {
+    await render(<EventSeatMapScreen />);
+    await attendreQue(() => screen.queryByText('Salle A') !== null);
+    await act(async () => globalThis.socketTest.recevoir('plan:consultations', { evenementId: 1, nombre: 2 }));
+
+    await act(async () => globalThis.perdreFocus());
+
+    expect(globalThis.socketTest.socket.emit).toHaveBeenCalledWith('plan:quitter', 1);
+    expect(screen.queryByText(/consultent ce plan/)).toBeNull();
+  });
+
+  it('sur le web, coupe la connexion quand on quitte la page, et la rétablit si la page est restaurée', async () => {
+    // L'environnement de test est celui de React Native, sans écouteurs sur window : on simule ceux d'un navigateur.
+    const ecouteurs = {};
+    const ajouterOriginal = window.addEventListener;
+    const retirerOriginal = window.removeEventListener;
+    window.addEventListener = (evt, fn) => (ecouteurs[evt] = fn);
+    window.removeEventListener = jest.fn();
+    try {
+      await render(<EventSeatMapScreen />);
+      await attendreQue(() => screen.queryByText('Salle A') !== null);
+      const { socket } = globalThis.socketTest;
+
+      await act(async () => ecouteurs.pagehide());
+      expect(socket.disconnect).toHaveBeenCalled();
+
+      // Page simplement rechargée (pas restaurée depuis le cache) : rien à faire, elle se reconnecte seule.
+      await act(async () => ecouteurs.pageshow({ persisted: false }));
+      expect(socket.connect).not.toHaveBeenCalled();
+      await act(async () => ecouteurs.pageshow({ persisted: true }));
+      expect(socket.connect).toHaveBeenCalled();
+
+      // En quittant l'écran, les écouteurs sont retirés.
+      await act(async () => screen.unmount());
+      expect(window.removeEventListener).toHaveBeenCalledWith('pagehide', ecouteurs.pagehide);
+    } finally {
+      window.addEventListener = ajouterOriginal;
+      window.removeEventListener = retirerOriginal;
+    }
   });
 });

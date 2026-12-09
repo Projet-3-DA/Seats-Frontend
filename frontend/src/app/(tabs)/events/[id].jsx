@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { LegendeSections, styleSection } from '@/components/legende-sections';
@@ -24,6 +24,26 @@ function messagePlafond(nombreSieges) {
 // Temps restant affiché en minutes et secondes, ex. « 1:05 ».
 function formatTempsRestant(secondes) {
   return `${Math.floor(secondes / 60)}:${String(secondes % 60).padStart(2, '0')}`;
+}
+
+// Phrase sous le titre du plan (#145). Le nombre me compte : à 1, je suis seul sur le plan.
+function texteConsultations(nombre) {
+  if (nombre <= 1) return 'Vous êtes la seule personne à consulter ce plan en ce moment.';
+  return `${nombre} personnes consultent ce plan en ce moment, vous compris.`;
+}
+
+// Ce qu'il reste au spectateur sur l'événement (#176) : au plus 8 billets (réservés et sélectionnés, tous
+// onglets confondus) et 3 réservations confirmées. Les nombres viennent du serveur, qui fait foi.
+function texteQuota({ billetsRestants, transactionsRestantes, maxBillets, maxTransactions }) {
+  if (transactionsRestantes === 0) {
+    return `Vous avez fait vos ${maxTransactions} réservations pour cet événement : vous ne pouvez plus en faire d’autre.`;
+  }
+  const billets =
+    billetsRestants === 0
+      ? `Vous avez atteint vos ${maxBillets} billets`
+      : `Il vous reste ${billetsRestants} ${billetsRestants === 1 ? 'billet' : 'billets'} sur ${maxBillets}`;
+  const reservations = `${transactionsRestantes} ${transactionsRestantes === 1 ? 'réservation' : 'réservations'} sur ${maxTransactions}`;
+  return `${billets} et ${reservations} pour cet événement.`;
 }
 
 export default function EventSeatMapScreen() {
@@ -53,7 +73,14 @@ export default function EventSeatMapScreen() {
   // les sièges choisis, qui part du premier siège et n'est pas relancé par les suivants.
   const [echeance, setEcheance] = useState(null);
   const [maintenant, setMaintenant] = useState(() => Date.now());
+  // Nombre de personnes sur ce plan en ce moment, moi compris (#145) ; null tant que le serveur n'a rien dit.
+  const [consultations, setConsultations] = useState(null);
+  // Billets et réservations qu'il me reste sur cet événement (#176) ; null tant que le serveur n'a rien dit.
+  const [quota, setQuota] = useState(null);
   const socketRef = useRef(null);
+  // Vrai tant que l'écran du plan est affiché (#145) : un onglet de l'application gardé en arrière-plan
+  // ne doit plus compter comme une personne qui consulte le plan.
+  const surLePlanRef = useRef(false);
   // Copie de la sélection lisible depuis les écouteurs du socket et après un `await`.
   const selectionRef = useRef(selection);
   useEffect(() => {
@@ -133,7 +160,8 @@ export default function EventSeatMapScreen() {
     let reconnexion = false;
 
     socket.on('connect', () => {
-      socket.emit('plan:rejoindre', evenementId);
+      // Pas une personne qui consulte le plan si l'onglet est en arrière-plan (#145).
+      if (surLePlanRef.current) socket.emit('plan:rejoindre', evenementId);
       if (!reconnexion) {
         reconnexion = true;
         return;
@@ -178,10 +206,32 @@ export default function EventSeatMapScreen() {
       setEcheance(null);
       setErreurReservation(messagePlafond(siegeIds.length));
     });
+    // Le serveur n'envoie que le nombre, jamais qui consulte (#145). Il compte une seule fois un compte
+    // ouvert dans plusieurs onglets, et diffuse à chaque arrivée ou départ : rien à recharger ici.
+    socket.on('plan:consultations', ({ evenementId: concerne, nombre }) => {
+      if (concerne === evenementId) setConsultations(nombre);
+    });
+    // Envoyé à tous mes onglets à chaque sélection, libération, réservation ou annulation (#176) : un siège
+    // choisi dans un autre onglet ou sur un autre appareil diminue aussi ce qui me reste ici.
+    socket.on('quota:maj', ({ evenementId: concerne, ...restant }) => {
+      if (concerne === evenementId) setQuota(restant);
+    });
     socket.on('sieges:reserves', ({ siegeIds }) => {
       setSelectionsAutres((p) => retirer(p, siegeIds));
       setPlan((p) => p && { ...p, sieges: p.sieges.map((s) => (siegeIds.includes(s.id) ? { ...s, etat: 'reserve' } : s)) });
     });
+
+    // Sur le web, quitter la page (autre site, lien externe) peut la garder en mémoire avec sa connexion
+    // ouverte : elle compterait encore (#145). On coupe en partant, et on se reconnecte si elle est restaurée.
+    const surWeb = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+    const enPartant = () => socket.disconnect();
+    const auRetour = (e) => {
+      if (e.persisted) socket.connect();
+    };
+    if (surWeb) {
+      window.addEventListener('pagehide', enPartant);
+      window.addEventListener('pageshow', auRetour);
+    }
 
     return () => {
       // `off()` avant `disconnect()` (#40) : sinon `disconnect()` déclenche localement l'écouteur
@@ -189,11 +239,33 @@ export default function EventSeatMapScreen() {
       // composant actuel sans qu'aucune reconnexion ne vienne jamais le remettre à true (ex. au premier
       // chargement, l'effet se relance dès que `token` se résout depuis le stockage).
       socket.off();
+      if (surWeb) {
+        window.removeEventListener('pagehide', enPartant);
+        window.removeEventListener('pageshow', auRetour);
+      }
       socket.disconnect();
       setSelectionsAutres(new Set());
+      setConsultations(null);
+      setQuota(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, token]);
+
+  // Passer à un autre onglet de l'application garde cet écran monté, socket compris : on sort du plan en
+  // perdant le focus et on y rentre en le retrouvant (#145). Le serveur renvoie alors les sièges en
+  // sélection et le nombre de personnes, à jour.
+  useFocusEffect(
+    useCallback(() => {
+      const evenementId = Number(id);
+      surLePlanRef.current = true;
+      if (socketRef.current?.connected) socketRef.current.emit('plan:rejoindre', evenementId);
+      return () => {
+        surLePlanRef.current = false;
+        socketRef.current?.emit('plan:quitter', evenementId);
+        setConsultations(null);
+      };
+    }, [id]),
+  );
 
   function basculerSelection(siege) {
     if (siege.etat !== 'libre') return;
@@ -255,6 +327,27 @@ export default function EventSeatMapScreen() {
         body: JSON.stringify({ evenementId: Number(id), siegeIds: Array.from(selection) }),
       });
       const json = await res.json();
+      if (res.status === 403) {
+        // Limite de billets ou de réservations atteinte (#176), par exemple depuis un autre onglet : ces
+        // sièges ne pourront pas être confirmés, on les rend tout de suite aux autres spectateurs.
+        [...selectionRef.current].forEach((siegeId) =>
+          socketRef.current?.emit('siege:deselectionner', { evenementId: Number(id), siegeId }),
+        );
+        selectionRef.current = new Set();
+        setSelection(new Set());
+        setEcheance(null);
+        setErreurReservation(json.error || 'Vous avez atteint la limite de réservations pour cet événement.');
+        return;
+      }
+      if (res.status === 410) {
+        // Le délai (ou le plafond) a expiré juste avant que le serveur reçoive la confirmation (#164) :
+        // toute la sélection envoyée n'est plus valable, comme pour une expiration détectée par le socket.
+        selectionRef.current = new Set();
+        setSelection(new Set());
+        setEcheance(null);
+        setErreurReservation(json.error || 'Le délai de sélection est écoulé : veuillez resélectionner vos sièges.');
+        return;
+      }
       if (!res.ok || !json.success) {
         throw new Error(json.error || 'Échec de la réservation.');
       }
@@ -339,6 +432,11 @@ export default function EventSeatMapScreen() {
       showsVerticalScrollIndicator
     >
       <ThemedText type="title">{plan.salle.nom}</ThemedText>
+      {consultations !== null && (
+        <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+          {texteConsultations(consultations)}
+        </ThemedText>
+      )}
 
       {!connecte && (
         <ThemedText testID="connexion-perdue" type="small" style={styles.erreurTexte}>
@@ -453,6 +551,12 @@ export default function EventSeatMapScreen() {
       {succes && selection.size === 0 && !erreurReservation && (
         <ThemedText type="small" style={styles.succesTexte}>
           Réservation confirmée !
+        </ThemedText>
+      )}
+
+      {reservationOuverte && quota && (
+        <ThemedText testID="quota" type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+          {texteQuota(quota)}
         </ThemedText>
       )}
 

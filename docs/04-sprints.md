@@ -96,7 +96,7 @@ sont ceux assignés sur GitHub au 5 novembre.
 | [#18](../../../issues/18) | Resynchroniser mon affichage après une coupure de connexion | 3 | Must | Junior | #17 |
 | [#37](../../../issues/37) | Afficher le compte à rebours et gérer l'expiration | 2 | Must | Glodie | |
 | [#40](../../../issues/40) | Indicateur de connexion perdue/rétablie + blocage des actions | 2 | Must | À assigner | |
-| [#145](../../../issues/145) | Présence : voir qui est connecté, retirer une personne qui part | 3 | Must | Delavie | Nouveau |
+| [#145](../../../issues/145) | Voir le nombre d'utilisateurs qui consultent le plan de salle | 3 | Must | Delavie | Nouveau |
 | [#38](../../../issues/38) | Test automatisé de confirmation concurrente | 3 | Must | À assigner | |
 | [#39](../../../issues/39) | Resynchroniser l'affichage du client dont la confirmation échoue | 2 | Must | À assigner | |
 | **Total** | 13 récits (Must : 29 points, Should : 6 points) | **35** | | | |
@@ -105,7 +105,10 @@ Répartition : Delavie 11, Glodie 8, Yanis 6, Junior 3, à assigner 7. Le 7 nove
 Glodie a repris #37, déjà en cours dans [B#47](https://github.com/Projet-3-DA/Seats-Backend/pull/47) et [F#148](https://github.com/Projet-3-DA/Seats-Frontend/pull/148) ;
 les PR de Junior sur le même récit ([B#44](https://github.com/Projet-3-DA/Seats-Backend/pull/44), [F#142](https://github.com/Projet-3-DA/Seats-Frontend/pull/142)) ont été fermées sans fusion. La présence est une
 exigence de la version finale qu'aucun récit ne couvrait ; ses 3 points sont
-une estimation à confirmer en équipe.
+une estimation à confirmer en équipe. Le 3 décembre, l'équipe a réduit #145 au
+seul nombre d'utilisateurs qui consultent le plan de salle, au lieu de la liste
+des personnes connectées : on ne veut pas exposer d'informations aussi
+confidentielles sur les autres utilisateurs.
 
 **Non engagés** :
 
@@ -116,6 +119,13 @@ une estimation à confirmer en équipe.
 - Dupliquer un événement ([#23](../../../issues/23), `Could`) et changer le
   rôle d'un utilisateur ([#106](../../../issues/106), fermée, à rouvrir au besoin) ne seront pris que s'il
   reste de la capacité.
+- Ajoutées le 3 décembre, hors engagement :
+  [#175](../../../issues/175) — « Mes réservations » ne se mettait à jour
+  qu'après un rafraîchissement de la page (bogue, 1 point proposé) ;
+  [#176](../../../issues/176) — limiter chaque spectateur à 8 billets et
+  3 transactions par événement (3 points proposés), pour qu'une seule personne
+  ne puisse pas bloquer la salle pendant la présentation orale, où le public
+  essaiera l'application sur son téléphone.
 
 ### Capacité
 
@@ -153,8 +163,8 @@ confirmé se libère après le délai, avec compte à rebours visible ; deux
 confirmations envoyées au même instant sur le même siège n'en laissent passer
 qu'une, ce qu'un test de concurrence vérifie dans la CI, et la personne refusée
 en est informée. Une coupure réseau est suivie d'une resynchronisation correcte
-du plan, avec indicateur visuel. La présence montre qui est connecté et retire
-une personne qui part. Un administrateur voit tous les organisateurs et suspend
+du plan, avec indicateur visuel. Le plan de salle affiche le nombre
+d'utilisateurs qui le consultent, et ce nombre baisse quand une personne part. Un administrateur voit tous les organisateurs et suspend
 un compte, qui ne peut plus se connecter.
 
 ## Capacité du sprint 1
