@@ -1,5 +1,5 @@
 // useFocusEffect : l'écran a le focus dès son affichage. `globalThis.perdreFocus` simule le passage à un
-// autre onglet de l'application (#145).
+// autre onglet de l'application (#145), `globalThis.reprendreFocus` le retour sur le plan.
 jest.mock('expo-router', () => {
   const { useEffect } = require('react');
   return {
@@ -8,6 +8,9 @@ jest.mock('expo-router', () => {
       useEffect(() => {
         const quitter = effet();
         globalThis.perdreFocus = quitter;
+        globalThis.reprendreFocus = () => {
+          globalThis.perdreFocus = effet();
+        };
         return quitter;
       }, [effet]),
   };
@@ -1128,5 +1131,47 @@ describe('EventSeatMapScreen : ne plus compter qui a quitté le plan (#145)', ()
       window.addEventListener = ajouterOriginal;
       window.removeEventListener = retirerOriginal;
     }
+  });
+});
+
+describe('EventSeatMapScreen : siège libéré par une annulation, sans recharger la page', () => {
+  const fetchOriginal = global.fetch;
+  const appelsPlan = () => global.fetch.mock.calls.filter(([url]) => url.includes('/evenements/1/plan'));
+
+  beforeEach(() => {
+    useAuth.mockReturnValue({ token: 'jeton', user: { id: 5, role: 'spectateur' } });
+    global.fetch = jest.fn().mockResolvedValue(reponse({ success: true, data: plan }));
+  });
+  afterEach(() => {
+    global.fetch = fetchOriginal;
+    jest.clearAllMocks();
+  });
+
+  it('rend le siège annulé de nouveau libre dès que le serveur l’annonce', async () => {
+    await render(<EventSeatMapScreen />);
+    await attendreQue(() => screen.queryByText('Salle A') !== null);
+
+    await act(async () => globalThis.socketTest.recevoir('sieges:annules', { siegeIds: [103] }));
+    await fireEvent.press(screen.getByTestId('siege-103'));
+
+    await attendreQue(() => screen.queryByText('Réserver (1)') !== null);
+    expect(appelsPlan()).toHaveLength(1); // mis à jour sans recharger le plan
+  });
+
+  it('recharge le plan au retour sur l’onglet : une annulation faite ailleurs entre-temps apparaît', async () => {
+    await render(<EventSeatMapScreen />);
+    await attendreQue(() => screen.queryByText('Salle A') !== null);
+    expect(appelsPlan()).toHaveLength(1); // pas de double chargement à la première ouverture
+
+    // Pendant qu'on est sur « Mes réservations », la réservation du siège 103 est annulée.
+    await act(async () => globalThis.perdreFocus());
+    global.fetch.mockResolvedValue(
+      reponse({ success: true, data: { ...plan, sieges: plan.sieges.map((s) => ({ ...s, etat: 'libre' })) } }),
+    );
+    await act(async () => globalThis.reprendreFocus());
+
+    await attendreQue(() => appelsPlan().length === 2);
+    await fireEvent.press(screen.getByTestId('siege-103'));
+    await attendreQue(() => screen.queryByText('Réserver (1)') !== null);
   });
 });

@@ -220,6 +220,11 @@ export default function EventSeatMapScreen() {
       setSelectionsAutres((p) => retirer(p, siegeIds));
       setPlan((p) => p && { ...p, sieges: p.sieges.map((s) => (siegeIds.includes(s.id) ? { ...s, etat: 'reserve' } : s)) });
     });
+    // Réservation annulée (par le spectateur ou l'organisateur) : le siège redevient libre pour tous, sans
+    // attendre un rechargement de la page.
+    socket.on('sieges:annules', ({ siegeIds }) => {
+      setPlan((p) => p && { ...p, sieges: p.sieges.map((s) => (siegeIds.includes(s.id) ? { ...s, etat: 'libre' } : s)) });
+    });
 
     // Sur le web, quitter la page (autre site, lien externe) peut la garder en mémoire avec sa connexion
     // ouverte : elle compterait encore (#145). On coupe en partant, et on se reconnecte si elle est restaurée.
@@ -254,16 +259,25 @@ export default function EventSeatMapScreen() {
   // Passer à un autre onglet de l'application garde cet écran monté, socket compris : on sort du plan en
   // perdant le focus et on y rentre en le retrouvant (#145). Le serveur renvoie alors les sièges en
   // sélection et le nombre de personnes, à jour.
+  // Hors du plan, on ne reçoit plus ses diffusions : une réservation annulée entre-temps (depuis « Mes
+  // réservations », par exemple) resterait affichée « réservée ». Au retour, on recharge donc le plan ; pas à
+  // la première ouverture, où l'effet sur `id` le charge déjà.
+  const dernierFocusRef = useRef(null);
   useFocusEffect(
     useCallback(() => {
       const evenementId = Number(id);
       surLePlanRef.current = true;
       if (socketRef.current?.connected) socketRef.current.emit('plan:rejoindre', evenementId);
+      if (dernierFocusRef.current === id) {
+        chargerPlan({ enArrierePlan: true }).then(purgerSelectionIndisponible);
+      }
+      dernierFocusRef.current = id;
       return () => {
         surLePlanRef.current = false;
         socketRef.current?.emit('plan:quitter', evenementId);
         setConsultations(null);
       };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]),
   );
 
