@@ -6,8 +6,19 @@
     {
       "layers": [
         {
-          "image-name": "fauteuil.svg",
-          "name": "fauteuil",
+          "image-name": "siege-choisi.svg",
+          "name": "siege-choisi",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "image-name": "sieges-cotes.svg",
+          "name": "sieges-cotes",
           "position": {
             "scale": 1,
             "translation-in-points": [
