@@ -2,11 +2,13 @@ jest.mock('expo-router', () => ({
   Link: ({ children }) => children,
   useRouter: () => ({ push: jest.fn() }),
 }));
+jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
 
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 
 import { API_URL } from '@/constants/api';
+import { RETOUR_MOBILE } from '@/constants/fournisseurs';
 import RegisterScreen from '../register';
 
 async function afficher() {
@@ -17,7 +19,7 @@ async function afficher() {
 describe('RegisterScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    WebBrowser.openAuthSessionAsync.mockResolvedValue({ type: 'cancel' });
     global.fetch = jest.fn().mockResolvedValue({ json: async () => ({ success: true, data: ['github'] }) });
   });
 
@@ -29,7 +31,10 @@ describe('RegisterScreen', () => {
     expect(screen.getByText('ou, comme spectateur')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('connexion-github'));
-    expect(Linking.openURL).toHaveBeenCalledWith(`${API_URL}/auth/github?role=spectateur`);
+    expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith(
+      `${API_URL}/auth/github?role=spectateur&mobile=1`,
+      RETOUR_MOBILE,
+    );
   });
 
   it('transmet le rôle organisateur choisi à la connexion externe', async () => {
@@ -41,6 +46,9 @@ describe('RegisterScreen', () => {
 
     expect(screen.getByText('ou, comme organisateur')).toBeTruthy();
     fireEvent.press(screen.getByTestId('connexion-github'));
-    expect(Linking.openURL).toHaveBeenCalledWith(`${API_URL}/auth/github?role=organisateur`);
+    expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith(
+      `${API_URL}/auth/github?role=organisateur&mobile=1`,
+      RETOUR_MOBILE,
+    );
   });
 });
