@@ -277,3 +277,23 @@
 - **Blocage** :
   - Frontend PR #161 : la demande de changements du 26 novembre n'est pas encore réglée.
 - **Décisions** : aucune nouvelle décision.
+
+## Jeudi 10 décembre
+- **Rencontre** : en présentiel.
+- **Présences** : Glodie, Delavie, Yanis, Junior.
+- **Avancé** :
+  - Terminé (fusionné dans `main`) :
+    - Journal du lundi 7 décembre, par Junior (frontend PR #183), approuvé et fusionné par Yanis le 8 décembre.
+    - #40 — Indicateur de connexion perdue/rétablie et blocage des actions, par Glodie (frontend PR #161). Le 9 décembre, Glodie a fusionné `main` dans la branche ; Junior a retesté, approuvé et fusionné la PR le même jour. L'issue est fermée.
+    - Libérer sur le plan de salle le siège d'une réservation annulée, par Junior (backend PR #56, frontend PR #184), liées à #12 et #14. Le siège annulé restait affiché occupé jusqu'au rechargement de la page. Yanis a approuvé et fusionné les deux PR le 10 décembre.
+    - Zone sûre du haut sur mobile et configuration des builds iOS et Android, par Yanis (frontend PR #185). La PR fait aussi viser au build mobile la nouvelle adresse de l'API, `api.theseat.tech`. Delavie l'a approuvée et fusionnée le 10 décembre.
+  - Autres :
+    - L'issue #164 (refuser une confirmation arrivée après l'expiration de la sélection) a été fermée le 9 décembre.
+    - Le 10 décembre, Yanis a poussé directement sur `main` du backend une page de vérification Google Search Console pour l'adresse Render du backend (commit « Vérification pour google »).
+- **Blocage** :
+  - L'équipe a essayé de faire passer l'examen de Google directement avec le domaine de Render (`onrender.com`), puis y a renoncé.
+  - Obtenir un nom de domaine personnalisé avec le GitHub Student Developer Pack (pack Éducation) a été difficile.
+- **Décisions** :
+  - Abandon de la vérification auprès de Google. Raison : Google exige un nom de domaine personnalisé, et la vérification prend trop de temps avant d'être accordée.
+  - Le nom de domaine `theseat.tech` a été pris avec le compte .tech de Yanis. Raison : il a été difficile d'en obtenir un avec le pack Éducation de GitHub.
+  - Remise à zéro de la base Supabase partagée, par Junior le 10 décembre : toutes les tables ont été supprimées (après une sauvegarde), puis recréées par les migrations de `main`. Le seed a remis les quatre comptes de démonstration, deux salles et cinq événements. Raison : repartir de données propres.
