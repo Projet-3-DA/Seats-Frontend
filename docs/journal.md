@@ -296,3 +296,4 @@
 - **Décisions** :
   - Abandon de la vérification auprès de Google. La raison n'a pas été précisée.
   - Le nom de domaine `theseat.tech` a été pris avec le compte .tech de Yanis. Raison : il a été difficile d'en obtenir un avec le pack Éducation de GitHub.
+  - Remise à zéro de la base Supabase partagée, par Junior le 10 décembre : toutes les tables ont été supprimées (après une sauvegarde), puis recréées par les migrations de `main`. Le seed a remis les quatre comptes de démonstration, deux salles et cinq événements. Raison : repartir de données propres.
