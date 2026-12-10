@@ -4,7 +4,7 @@
       "distribution": "internal",
       "android": { "buildType": "apk" },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://seats-backend-bfh3.onrender.com/api"
+        "EXPO_PUBLIC_API_URL": "https://api.theseat.tech/api"
       }
     }
   }
