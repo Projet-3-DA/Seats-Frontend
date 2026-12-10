@@ -38,9 +38,21 @@ export default function TabsLayout() {
         },
         tabBarLabelStyle: { fontSize: 11, lineHeight: 14 },
         headerShown: false,
+        // Sans en-tête, rien ne protège le haut de l'écran : le contenu passerait sous l'encoche et la
+        // barre d'état. La zone sûre du haut est donc ajoutée ici, pour tous les onglets.
+        sceneStyle: { paddingTop: insets.top, backgroundColor: theme.background },
       }}
     >
-      <Tabs.Screen name="events" options={{ title: 'Événements', tabBarIcon: icone('calendar') }} />
+      <Tabs.Screen
+        name="events"
+        // Cet onglet contient sa propre pile, dont le plan de salle a un en-tête qui gère déjà la zone
+        // sûre : la marge est appliquée dans events/_layout, à la liste seulement.
+        options={{
+          title: 'Événements',
+          tabBarIcon: icone('calendar'),
+          sceneStyle: { backgroundColor: theme.background },
+        }}
+      />
       <Tabs.Screen
         name="reservations"
         options={{
