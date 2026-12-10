@@ -294,6 +294,6 @@
   - L'équipe a essayé de faire passer l'examen de Google directement avec le domaine de Render (`onrender.com`), puis y a renoncé.
   - Obtenir un nom de domaine personnalisé avec le GitHub Student Developer Pack (pack Éducation) a été difficile.
 - **Décisions** :
-  - Abandon de la vérification auprès de Google. La raison n'a pas été précisée.
+  - Abandon de la vérification auprès de Google. Raison : Google exige un nom de domaine personnalisé, et la vérification prend trop de temps avant d'être accordée.
   - Le nom de domaine `theseat.tech` a été pris avec le compte .tech de Yanis. Raison : il a été difficile d'en obtenir un avec le pack Éducation de GitHub.
   - Remise à zéro de la base Supabase partagée, par Junior le 10 décembre : toutes les tables ont été supprimées (après une sauvegarde), puis recréées par les migrations de `main`. Le seed a remis les quatre comptes de démonstration, deux salles et cinq événements. Raison : repartir de données propres.
