@@ -1,20 +1,34 @@
 import { useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { API_URL } from '@/constants/api';
-import { FOURNISSEURS, urlConnexion } from '@/constants/fournisseurs';
+import { FOURNISSEURS, RETOUR_MOBILE, urlConnexion } from '@/constants/fournisseurs';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 // Sur le web, on quitte la page dans le même onglet : le backend nous renverra sur /connexion-externe.
-function ouvrir(url) {
+// Sur iOS/Android, la connexion s'ouvre dans une fenêtre de l'app (ASWebAuthenticationSession sur iOS,
+// Custom Tab sur Android), qui se ferme d'elle-même quand le backend redirige vers RETOUR_MOBILE. On
+// passe alors le token (ou l'erreur) à l'écran /connexion-externe. Fenêtre fermée par l'utilisateur :
+// on reste sur la page.
+async function ouvrir(fournisseur, role) {
   if (Platform.OS === 'web') {
-    window.location.assign(url);
-  } else {
-    Linking.openURL(url);
+    window.location.assign(urlConnexion(fournisseur, role));
+    return;
   }
+  const resultat = await WebBrowser.openAuthSessionAsync(urlConnexion(fournisseur, role, true), RETOUR_MOBILE);
+  if (resultat.type !== 'success') return;
+  const params = new URLSearchParams(resultat.url.split('?')[1]?.split('#')[0] ?? '');
+  const token = params.get('token');
+  const erreur = params.get('erreur');
+  router.replace({
+    pathname: '/connexion-externe',
+    params: token ? { token } : { erreur: erreur || 'Connexion impossible, veuillez réessayer.' },
+  });
 }
 
 // `role` : transmis par la page d'inscription ; absent sur la page de connexion (rôle par défaut).
@@ -41,7 +55,7 @@ export function BoutonsConnexionExterne({ role } = {}) {
             accessibilityRole="button"
             accessibilityState={{ disabled: !disponible }}
             disabled={!disponible}
-            onPress={() => ouvrir(urlConnexion(id, role))}
+            onPress={() => ouvrir(id, role).catch((err) => console.error('[Connexion externe]:', err))}
             style={[
               styles.bouton,
               {

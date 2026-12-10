@@ -9,9 +9,17 @@ export const FOURNISSEURS = [
   { id: 'microsoft', nom: 'Microsoft', icone: 'logo-microsoft' },
 ];
 
+// Adresse de retour dans l'app mobile après la connexion. Doit correspondre au `scheme` de app.json et
+// à APP_SCHEME du backend (défaut : seats).
+export const RETOUR_MOBILE = 'seats://connexion-externe';
+
 // Le backend redirige vers le fournisseur, puis revient sur /connexion-externe avec le token.
 // `role` (page d'inscription) : rôle d'un compte créé à cette connexion ; un compte existant garde le sien.
-export function urlConnexion(fournisseur, role) {
-  const base = `${API_URL}/auth/${fournisseur}`;
-  return role ? `${base}?role=${encodeURIComponent(role)}` : base;
+// `mobile` : le backend renvoie alors vers l'app (RETOUR_MOBILE) au lieu du site web.
+export function urlConnexion(fournisseur, role, mobile = false) {
+  const params = new URLSearchParams();
+  if (role) params.set('role', role);
+  if (mobile) params.set('mobile', '1');
+  const query = params.toString();
+  return `${API_URL}/auth/${fournisseur}${query ? `?${query}` : ''}`;
 }

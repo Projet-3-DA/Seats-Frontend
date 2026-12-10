@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, router } from 'expo-router';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Platform, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -9,11 +9,14 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth-context';
 import { lireEtEffacerFragment } from '@/utils/fragment-url';
 
-// Retour d'une connexion externe : le backend redirige ici avec #token=<JWT> ou #erreur=<message>.
-// Le fragment (#) n'est jamais envoyé à un serveur ; il est effacé de l'URL dès qu'il est lu.
+// Retour d'une connexion externe. Web : le backend redirige ici avec #token=<JWT> ou #erreur=<message> ;
+// le fragment (#) n'est jamais envoyé à un serveur et il est effacé de l'URL dès qu'il est lu.
+// iOS/Android : token ou erreur arrivent en paramètres de la route (bouton de connexion, ou lien
+// seats://connexion-externe?token=… ouvert par le système).
 export default function ConnexionExterneScreen() {
   const theme = useTheme();
   const { loginAvecToken } = useAuth();
+  const paramsRoute = useLocalSearchParams();
   const [erreur, setErreur] = useState(null);
 
   // Le fragment est effacé dès sa lecture : une deuxième exécution de l'effet ne trouverait plus le token.
@@ -23,13 +26,16 @@ export default function ConnexionExterneScreen() {
     if (dejaLu.current) return;
     dejaLu.current = true;
 
-    const params = lireEtEffacerFragment();
+    const params =
+      Platform.OS === 'web'
+        ? lireEtEffacerFragment()
+        : new URLSearchParams(Object.entries(paramsRoute).filter(([, v]) => typeof v === 'string'));
     const token = params.get('token');
     const connexion = token
       ? loginAvecToken(token)
       : Promise.reject(new Error(params.get('erreur') || 'Connexion impossible, veuillez réessayer.'));
     connexion.then(() => router.replace('/(tabs)/events')).catch((err) => setErreur(err.message));
-  }, [loginAvecToken]);
+  }, [loginAvecToken, paramsRoute]);
 
   return (
     <ThemedView style={styles.container}>

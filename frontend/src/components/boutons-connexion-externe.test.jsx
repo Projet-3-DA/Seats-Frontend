@@ -1,7 +1,12 @@
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => ({ router: { replace: (...args) => mockReplace(...args) } }));
+jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
+
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 
 import { API_URL } from '@/constants/api';
+import { RETOUR_MOBILE } from '@/constants/fournisseurs';
 import { BoutonsConnexionExterne } from './boutons-connexion-externe';
 
 // Affiche les boutons avec la liste des fournisseurs configurés renvoyée par le backend.
@@ -14,10 +19,11 @@ async function afficher(reponse) {
 const configures = (data) => async () => ({ json: async () => ({ success: true, data }) });
 
 describe('BoutonsConnexionExterne', () => {
-  // Jest tourne en environnement mobile : le bouton passe par Linking (sur le web, window.location).
+  // Jest tourne en environnement mobile : le bouton ouvre une fenêtre de connexion dans l'app
+  // (sur le web, window.location).
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    WebBrowser.openAuthSessionAsync.mockResolvedValue({ type: 'cancel' });
   });
 
   it('affiche un bouton par fournisseur', async () => {
@@ -34,7 +40,7 @@ describe('BoutonsConnexionExterne', () => {
 
     fireEvent.press(screen.getByTestId(`connexion-${id}`));
 
-    expect(Linking.openURL).toHaveBeenCalledWith(`${API_URL}/auth/${id}`);
+    expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith(`${API_URL}/auth/${id}?mobile=1`, RETOUR_MOBILE);
   });
 
   it('désactive et annonce « Bientôt » les fournisseurs non configurés', async () => {
@@ -43,7 +49,7 @@ describe('BoutonsConnexionExterne', () => {
     const bouton = screen.getByTestId('connexion-microsoft');
     expect(bouton.props.accessibilityState).toMatchObject({ disabled: true });
     fireEvent.press(bouton);
-    expect(Linking.openURL).not.toHaveBeenCalled();
+    expect(WebBrowser.openAuthSessionAsync).not.toHaveBeenCalled();
     expect(screen.getAllByText('Bientôt')).toHaveLength(1);
   });
 
@@ -59,7 +65,7 @@ describe('BoutonsConnexionExterne', () => {
 describe('BoutonsConnexionExterne avec un rôle (page d\'inscription)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    WebBrowser.openAuthSessionAsync.mockResolvedValue({ type: 'cancel' });
   });
 
   it('ajoute le rôle à la route du backend', async () => {
@@ -69,6 +75,46 @@ describe('BoutonsConnexionExterne avec un rôle (page d\'inscription)', () => {
 
     fireEvent.press(screen.getByTestId('connexion-google'));
 
-    expect(Linking.openURL).toHaveBeenCalledWith(`${API_URL}/auth/google?role=organisateur`);
+    expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith(
+      `${API_URL}/auth/google?role=organisateur&mobile=1`,
+      RETOUR_MOBILE,
+    );
+  });
+});
+
+describe("BoutonsConnexionExterne : retour dans l'app mobile", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    global.fetch = jest.fn().mockResolvedValue({ json: async () => ({ success: true, data: ['github'] }) });
+  });
+
+  async function connecter(resultat) {
+    WebBrowser.openAuthSessionAsync.mockResolvedValue(resultat);
+    await render(<BoutonsConnexionExterne />);
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('connexion-github'));
+    });
+  }
+
+  it('passe le token reçu à l\'écran de connexion externe', async () => {
+    await connecter({ type: 'success', url: `${RETOUR_MOBILE}?token=jwt-abc` });
+
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/connexion-externe', params: { token: 'jwt-abc' } });
+  });
+
+  it('passe l\'erreur renvoyée par le backend', async () => {
+    await connecter({ type: 'success', url: `${RETOUR_MOBILE}?erreur=${encodeURIComponent('Connexion GitHub annulée.')}` });
+
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/connexion-externe',
+      params: { erreur: 'Connexion GitHub annulée.' },
+    });
+  });
+
+  it('reste sur la page si l\'utilisateur ferme la fenêtre', async () => {
+    await connecter({ type: 'cancel' });
+
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });
