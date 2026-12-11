@@ -7,12 +7,18 @@ export default function AuthLayout() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
 
-  // Sans en-tête, la zone sûre du haut (encoche, barre d'état) doit être ajoutée à la main.
+  // Sans en-tête, les zones sûres doivent être ajoutées à la main : en haut (encoche, barre d'état)
+  // et en bas (barre d'accueil iOS, barre de navigation Android), sinon le lien
+  // « Créer un compte » reste caché sous la barre même en fin de défilement.
   return (
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { paddingTop: insets.top, backgroundColor: theme.background },
+        contentStyle: {
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          backgroundColor: theme.background,
+        },
       }}
     />
   );
