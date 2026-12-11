@@ -1,5 +1,12 @@
 # Seats
 Seats permet à un organisateur (troupe, ciné-club, salle communautaire) de vendre les places d'un événement sur un plan de salle interactif, et à un spectateur de réserver ses sièges en temps réel, sans risque de double réservation. Un administrateur supervise tous les événements de la plateforme.
+## Version en ligne
+- **Application** : https://www.theseat.tech
+- **API** : https://api.theseat.tech/api (temps réel Socket.IO sur https://api.theseat.tech)
+- **Version remise** : étiquette `finale-v1`, posée sur `main` des deux dépôts le 10 décembre.
+
+On s'y connecte avec les [comptes de démonstration](#comptes-de-démonstration) ou avec GitHub, Google ou Microsoft. Le site est hébergé sur Render, la base de données sur Supabase ; après 15 minutes sans visite, le premier chargement peut prendre jusqu'à une minute (voir [Déploiement](./docs/07-deploiement.md)).
+
 ## Démarrer l'application
 Seul Docker est nécessaire. Depuis un clone neuf de ce dépôt :
 
@@ -22,7 +29,7 @@ docker compose up --build
 
 Puis ouvrir http://localhost:5173 (l'API écoute sur http://localhost:3000/api). Le premier démarrage prend quelques minutes (construction des images). La base de données est créée et migrée automatiquement ; ses données sont conservées dans un volume Docker et survivent à un redémarrage (`docker compose down` puis `docker compose up`). `docker compose down -v` la remet à zéro.
 
-Pour la version en ligne (Render + Supabase, redéployée automatiquement à chaque fusion dans `main`), voir [Déploiement](./docs/07-deploiement.md). Pour installer l'app sur un iPhone ou un téléphone Android, voir [Build de l'app iOS et Android](./docs/08-build-mobile.md).
+La version en ligne (https://www.theseat.tech, Render + Supabase) est redéployée automatiquement à chaque fusion dans `main` : voir [Déploiement](./docs/07-deploiement.md). Pour installer l'app sur un iPhone ou un téléphone Android, voir [Build de l'app iOS et Android](./docs/08-build-mobile.md).
 
 ### Connexion
 - **Avec GitHub, Google ou Microsoft** : boutons « Continuer avec … » sur les pages de connexion et d'inscription (rôle attribué : voir ci-dessous).

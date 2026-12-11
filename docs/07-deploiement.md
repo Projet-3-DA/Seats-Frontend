@@ -1,13 +1,17 @@
 # Déploiement en ligne : Render + Supabase (#19)
 
-Seats est en ligne sur deux adresses publiques, hébergées gratuitement par [Render](https://render.com) :
+Seats est en ligne sur deux adresses publiques, sur le nom de domaine `theseat.tech`. Les deux services sont hébergés gratuitement par [Render](https://render.com) :
 
-| Service | Contenu | Adresse |
-|---|---|---|
-| `seats-frontend` | L'application web, celle que les utilisateurs ouvrent | `https://seats-frontend.onrender.com` |
-| `seats-backend` | L'API Express et le temps réel (Socket.IO) | `https://seats-backend.onrender.com/api` |
+| Service | Contenu | Adresse publique | Adresse Render |
+|---|---|---|---|
+| `seats-frontend` | L'application web, celle que les utilisateurs ouvrent | **https://www.theseat.tech** | `https://seats-frontend-bfh3.onrender.com` |
+| `seats-backend` | L'API Express et le temps réel (Socket.IO) | **https://api.theseat.tech/api** | `https://seats-backend-bfh3.onrender.com/api` |
 
-Les adresses ci-dessus sont celles que Render attribue si les noms sont libres ; sinon, prendre celles affichées dans le tableau de bord Render.
+`https://theseat.tech` redirige vers `https://www.theseat.tech`. Les adresses Render sont celles attribuées à la création des services ; elles restent valables, mais ce sont les adresses publiques qui sont configurées partout (variables d'environnement, fournisseurs de connexion, build mobile).
+
+## Nom de domaine
+
+Le domaine `theseat.tech` a été pris sur le compte .tech de Yanis (voir le [journal du 10 décembre](journal.md)). Dans Render, chaque service déclare son domaine dans **Settings** > **Custom Domains** (`www.theseat.tech` et `theseat.tech` pour le frontend, `api.theseat.tech` pour le backend), et la zone DNS du domaine pointe vers l'adresse Render du service. Render fournit le certificat HTTPS.
 
 Render construit chaque service à partir de son `Dockerfile`, le même que pour `docker compose`. Toute la configuration est dans [`render.yaml`](../render.yaml) (un *Blueprint* Render). La base de données est le projet **Supabase** : les données persistent d'un déploiement et d'une session à l'autre.
 
@@ -28,9 +32,9 @@ Redéploiement manuel : ouvrir le service dans Render, puis **Manual Deploy** > 
    | Variable | Service | Valeur |
    |---|---|---|
    | `DATABASE_URL`, `DIRECT_URL` | backend | URL du Session pooler, avec le mot de passe de la base |
-   | `BACKEND_URL` | backend | `https://seats-backend.onrender.com` |
-   | `FRONTEND_URL` | backend | `https://seats-frontend.onrender.com` |
-   | `EXPO_PUBLIC_API_URL` | frontend | `https://seats-backend.onrender.com/api` |
+   | `BACKEND_URL` | backend | `https://api.theseat.tech` |
+   | `FRONTEND_URL` | backend | `https://www.theseat.tech` |
+   | `EXPO_PUBLIC_API_URL` | frontend | `https://api.theseat.tech/api` |
    | `GITHUB_*`, `GOOGLE_*`, `MICROSOFT_*` | backend | Facultatif : voir [Connexion externe](#connexion-externe-en-ligne). Laisser vide pour désactiver le fournisseur. |
    | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | backend | Facultatif : envoi de fichiers d'affiche |
 
@@ -39,17 +43,19 @@ Redéploiement manuel : ouvrir le service dans Render, puis **Manual Deploy** > 
 
 **Vérification**
 
-- `https://seats-backend.onrender.com/` répond `{"status":"ok", …}` ;
-- sur `https://seats-frontend.onrender.com`, se connecter avec un compte de démonstration (mot de passe `Demo1234!`), créer un événement, se déconnecter puis se reconnecter : l'événement est toujours là ;
+- `https://api.theseat.tech/` répond `{"status":"ok", …}` ;
+- sur `https://www.theseat.tech`, se connecter avec un compte de démonstration (mot de passe `Demo1234!`), créer un événement, se déconnecter puis se reconnecter : l'événement est toujours là ;
 - ouvrir le plan d'un événement dans deux navigateurs : une sélection de siège apparaît dans l'autre (Socket.IO passe bien).
 
 ## Connexion externe en ligne
 
 Chaque fournisseur doit connaître l'adresse de retour publique, en plus de celle de développement :
 
-- **GitHub** : une OAuth App n'accepte qu'une seule *Authorization callback URL*. Créer une seconde OAuth App pour la production, avec `https://seats-backend.onrender.com/api/auth/github/callback`, et mettre ses identifiants dans Render, ainsi que `GITHUB_CALLBACK_URL` avec la même adresse.
-- **Google** : dans la console Google Cloud, ajouter `https://seats-backend.onrender.com/api/auth/google/callback` aux URI de redirection autorisés du client OAuth existant.
-- **Microsoft** : dans Entra ID, ajouter `https://seats-backend.onrender.com/api/auth/microsoft/callback` aux URI de redirection (plateforme Web) de l'application existante.
+- **GitHub** : une OAuth App n'accepte qu'une seule *Authorization callback URL*. Créer une seconde OAuth App pour la production, avec `https://api.theseat.tech/api/auth/github/callback`, et mettre ses identifiants dans Render, ainsi que `GITHUB_CALLBACK_URL` avec la même adresse. L'OAuth App de développement garde `http://localhost:3000/api/auth/github/callback`.
+- **Google** : dans la console Google Cloud, ajouter `https://api.theseat.tech/api/auth/google/callback` aux URI de redirection autorisés du client OAuth existant, à côté de celle de `localhost`.
+- **Microsoft** : dans Entra ID, ajouter `https://api.theseat.tech/api/auth/microsoft/callback` aux URI de redirection (plateforme Web) de l'application existante, à côté de `http://localhost:3000/api/auth/microsoft/callback`.
+
+L'application mobile utilise les mêmes adresses de retour : le backend renvoie ensuite le token à l'app (`seats://connexion-externe`), voir [Build de l'app iOS et Android](08-build-mobile.md).
 
 ## À savoir (offre gratuite)
 
@@ -67,4 +73,4 @@ Chaque fournisseur doit connaître l'adresse de retour publique, en plus de cell
 
 ## Application mobile
 
-Le build mobile (Expo) doit viser l'API publique : définir `EXPO_PUBLIC_API_URL=https://seats-backend.onrender.com/api` avant de le construire.
+Le build mobile (Expo) doit viser l'API publique, `EXPO_PUBLIC_API_URL=https://api.theseat.tech/api`. Le profil `preview` de `frontend/eas.json` la fixe déjà ; les étapes sont dans [Build de l'app iOS et Android](08-build-mobile.md).
