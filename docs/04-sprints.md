@@ -76,7 +76,8 @@
 - **Responsable de la mêlée** : Glodie.
 - **Dates** : planification commise le 5 novembre ; points de contrôle les
   12, 19 et 26 novembre et le 3 décembre ; étiquette `finale-v1` sur `main`
-  le 3 décembre à 23 h 59 ; site en ligne jusqu'au 23 décembre.
+  prévue le 3 décembre à 23 h 59, remise reportée au 10 décembre (étiquette
+  posée le 10 décembre sur les deux dépôts) ; site en ligne jusqu'au 23 décembre.
 
 ### Récits engagés
 
@@ -166,6 +167,24 @@ en est informée. Une coupure réseau est suivie d'une resynchronisation correct
 du plan, avec indicateur visuel. Le plan de salle affiche le nombre
 d'utilisateurs qui le consultent, et ce nombre baisse quand une personne part. Un administrateur voit tous les organisateurs et suspend
 un compte, qui ne peut plus se connecter.
+
+### Bilan (à la remise du 10 décembre)
+
+1. **Points engagés** : 35.
+2. **Points livrés** : 35. Les 13 récits engagés ont leur code dans `main` à l'étiquette `finale-v1` :
+   #15 (3), #20 (3), #41 (2), #16 (3), #17 (3), #21 (3), #22 (3), #18 (3), #37 (2), #40 (2), #145 (3),
+   #38 (3) et #39 (2). Hors engagement, #23, #175 et #176 ont aussi été livrés, ainsi que la
+   connexion depuis l'app mobile et le nom de domaine `theseat.tech`.
+3. **Vélocité réelle** : 35 points en quatre semaines (39 aux sprints 1 et 2, en trois semaines).
+4. **Récits abandonnés** : aucun ; l'ordre d'abandon n'a pas eu à être appliqué.
+5. **Pourquoi** : la remise a été reportée du 3 au 10 décembre, et deux récits n'ont été fusionnés
+   qu'après le 3 : #145 le 4 décembre, et #40 le 9 décembre. La PR de #40 (frontend PR #161),
+   ouverte le 19 novembre, a reçu plusieurs demandes de changements avant d'être approuvée. Trois
+   récits ont été fermés sans PR liée : #16 et #17, parce que l'unicité en base est testée depuis le
+   sprint 1 (#27) et que l'expiration de la sélection a été reprise par #37, #162 et #169 ; #18,
+   dont le rechargement du plan à la reconnexion est arrivé avec #40. Le test de #38 (confirmations
+   simultanées contre un vrai Postgres) tourne dans la CI du backend depuis le 27 septembre, mais
+   l'issue est restée ouverte.
 
 ## Capacité du sprint 1
 
