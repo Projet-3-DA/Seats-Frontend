@@ -301,3 +301,16 @@
   - Abandon de la vérification auprès de Google. Raison : Google exige un nom de domaine personnalisé, et la vérification prend trop de temps avant d'être accordée.
   - Le nom de domaine `theseat.tech` a été pris avec le compte .tech de Yanis. Raison : il a été difficile d'en obtenir un avec le pack Éducation de GitHub.
   - Remise à zéro de la base Supabase partagée, par Junior le 10 décembre : toutes les tables ont été supprimées (après une sauvegarde), puis recréées par les migrations de `main`. Le seed a remis les quatre comptes de démonstration, deux salles et cinq événements. Raison : repartir de données propres.
+
+## Jeudi 17 décembre
+- **Présences** : Glodie, Delavie, Yanis, Junior.
+- **Avancé** :
+  - Terminé (fusionné dans `main`), le 10 décembre en soirée :
+    - Complément du journal du jeudi 10 décembre, par Junior (frontend PR #189), approuvé par Glodie et fusionné par Yanis.
+    - Documentation de la remise, par Junior (frontend PR #190) : section « Version en ligne » du README, bilan du sprint 3 et adresses `theseat.tech` dans le guide de déploiement. Yanis a approuvé et fusionné la PR.
+    - Lien « Créer un compte » caché par la barre du bas sur mobile, par Yanis (frontend PR #191) : la zone sûre du bas a été ajoutée aux écrans de connexion et d'inscription. Junior a testé, approuvé et fusionné la PR.
+  - Autres :
+    - L'étiquette `finale-v1` est posée dans les deux dépôts, sur le dernier commit de `main`.
+    - Aucun changement dans les deux dépôts depuis le 11 décembre, et aucune PR n'est en attente.
+- **Blocage** : aucun.
+- **Décisions** : aucune nouvelle décision.
